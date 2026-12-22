@@ -13,7 +13,10 @@
   paired element, its whole subtree.
 - **Selected tags** — the subset of protection elements currently ticked in the
   three checkboxes. A run with no selected tags is refused.
-- **Unprotected copy** — the result file written next to the original as
+- **Output folder** — the directory that receives unprotected copies. Its default is
+  `processed_xlsx` on the user's Desktop (falling back to the home directory when no
+  Desktop folder exists); the user can pick another folder, remembered in settings.
+- **Unprotected copy** — the result file written to the output folder as
   `<stem>_unprotected.xlsx`. The original file is never modified; an existing
   unprotected copy is replaced atomically.
 - **Clean file** — an input file in which none of the selected tags exists.

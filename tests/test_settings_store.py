@@ -62,6 +62,7 @@ def test_load_validates_fields(tmp_path):
                 "remove_sheet_protection": False,
                 "remove_protected_ranges": True,
                 "remove_workbook_protection": True,
+                "output_dir": "  /tmp/results  ",
                 "version": 1,
             }
         ),
@@ -73,6 +74,7 @@ def test_load_validates_fields(tmp_path):
         remove_sheet_protection=False,
         remove_protected_ranges=True,
         remove_workbook_protection=True,
+        output_dir="/tmp/results",
     )
 
     path.write_text(
@@ -83,6 +85,7 @@ def test_load_validates_fields(tmp_path):
                 "remove_sheet_protection": 1,
                 "remove_protected_ranges": "yes",
                 "remove_workbook_protection": None,
+                "output_dir": "   ",
             }
         ),
         encoding="utf-8",
@@ -97,6 +100,7 @@ def test_load_validates_fields(tmp_path):
                 "remove_sheet_protection": False,
                 "remove_protected_ranges": False,
                 "remove_workbook_protection": True,
+                "output_dir": 42,
             }
         ),
         encoding="utf-8",
@@ -107,6 +111,7 @@ def test_load_validates_fields(tmp_path):
         remove_sheet_protection=False,
         remove_protected_ranges=False,
         remove_workbook_protection=True,
+        output_dir=None,
     )
 
 
@@ -119,6 +124,7 @@ def test_save_and_round_trip(tmp_path):
         remove_sheet_protection=False,
         remove_protected_ranges=True,
         remove_workbook_protection=True,
+        output_dir="/tmp/results",
     )
     store.save(settings)
     assert json.loads(path.read_text(encoding="utf-8")) == {
@@ -128,6 +134,7 @@ def test_save_and_round_trip(tmp_path):
         "remove_sheet_protection": False,
         "remove_protected_ranges": True,
         "remove_workbook_protection": True,
+        "output_dir": "/tmp/results",
     }
     assert store.load() == settings
     assert list(path.parent.iterdir()) == [path]

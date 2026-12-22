@@ -80,3 +80,28 @@ class TestIconPaths:
         monkeypatch.delattr(icon.sys, "_MEIPASS", raising=False)
         monkeypatch.setattr(icon.sys, "executable", str(tmp_path / "app"))
         assert icon.package_icon_path() == tmp_path / "xlsx_unlocker" / "icon.png"
+
+
+class TestDefaultOutputDirectory:
+    def test_uses_desktop_when_it_exists(self, tmp_path):
+        from xlsx_unlocker.config import AppConfig
+
+        desktop = tmp_path / "Desktop"
+        desktop.mkdir()
+        cfg = AppConfig()
+        assert cfg.default_output_directory(str(tmp_path)) == str(
+            desktop / "processed_xlsx"
+        )
+
+    def test_falls_back_to_home_without_desktop(self, tmp_path):
+        from xlsx_unlocker.config import AppConfig
+
+        cfg = AppConfig()
+        assert cfg.default_output_directory(str(tmp_path)) == str(
+            tmp_path / "processed_xlsx"
+        )
+
+    def test_default_home_call(self):
+        from xlsx_unlocker.config import AppConfig
+
+        assert AppConfig().default_output_directory().endswith("processed_xlsx")

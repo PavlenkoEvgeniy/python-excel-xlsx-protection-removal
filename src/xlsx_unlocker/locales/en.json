@@ -58,5 +58,9 @@
   "about.author": "Author: {author}",
   "about.email": "Email: {email}",
   "about.description": "Removes sheet and workbook protection elements (sheetProtection, protectedRanges, workbookProtection) from XLSX files without changing the originals.",
-  "about.close": "Close"
+  "about.close": "Close",
+  "output.label": "Save to:",
+  "output.change": "Change…",
+  "dialog.output_folder.title": "Select Output Folder",
+  "dialog.error.output_folder": "Could not create output folder {path}: {error}"
 }

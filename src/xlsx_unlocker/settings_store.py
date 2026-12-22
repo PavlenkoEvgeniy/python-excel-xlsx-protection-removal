@@ -24,6 +24,7 @@ class Settings:
     remove_sheet_protection: bool = True
     remove_protected_ranges: bool = False
     remove_workbook_protection: bool = False
+    output_dir: Optional[str] = None
 
 
 def default_settings_path(
@@ -68,6 +69,12 @@ class SettingsStore:
         if not isinstance(language, str) or language not in config.supported_languages:
             language = None
 
+        output_dir = data.get("output_dir")
+        if not isinstance(output_dir, str) or not output_dir.strip():
+            output_dir = None
+        else:
+            output_dir = output_dir.strip()
+
         def bool_field(key: str, default: bool) -> bool:
             value = data.get(key)
             return value if isinstance(value, bool) else default
@@ -85,6 +92,7 @@ class SettingsStore:
                 "remove_workbook_protection",
                 config.default_remove_workbook_protection,
             ),
+            output_dir=output_dir,
         )
 
     def save(self, settings: Settings) -> None:
@@ -97,6 +105,7 @@ class SettingsStore:
             "remove_sheet_protection": bool(settings.remove_sheet_protection),
             "remove_protected_ranges": bool(settings.remove_protected_ranges),
             "remove_workbook_protection": bool(settings.remove_workbook_protection),
+            "output_dir": settings.output_dir,
         }
         handle_fd, tmp_name = tempfile.mkstemp(
             prefix="settings-", suffix=".tmp", dir=str(self._path.parent)

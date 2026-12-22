@@ -60,8 +60,9 @@ independent of Tkinter so they are testable headless and reusable:
 - `update_checker.py` — optional check of the latest GitHub release, numeric version
   comparison, and per-OS release-asset selection. Tk-free; touches the network only
   when `check_for_update()` is called.
-- `settings_store.py` — versioned JSON settings (`language`, `check_updates`, and the
-  three `remove_*` checkboxes) with per-field validation/fallback and atomic writes.
+- `settings_store.py` — versioned JSON settings (`language`, `check_updates`, the
+  three `remove_*` checkboxes, and `output_dir`) with per-field validation/fallback
+  and atomic writes.
 - `i18n.py` — JSON catalogs in `locales/` (`en`, `ru`), symbolic keys, English
   fallback, OS-locale detection.
 - `ui.py` — Tkinter main window: toolbar, three vertically stacked checkboxes, file
@@ -83,9 +84,13 @@ independent of Tkinter so they are testable headless and reusable:
   `dnd.py` / `app.create_root()` and guarded everywhere. `Pillow` lives only in the
   `dev` extra for `tools/generate_icon.py`.
 - **`xlsx.py` and `update_checker.py` must not import Tkinter.**
-- **Originals are never modified.** Results are written to `<stem>_unprotected.xlsx`
-  next to the source; existing result files are replaced atomically. When no selected
-  tag is found, the result file is not created or overwritten.
+- **Originals are never modified.** The UI writes results to `<stem>_unprotected.xlsx`
+  in the output folder (default `processed_xlsx` on the Desktop, falling back to
+  `<home>/processed_xlsx`; the folder is created on demand and the choice is saved
+  as `output_dir`). Existing result files are replaced atomically. When no selected
+  tag is found, the result file is not created or overwritten. The core's
+  `unprotect_file(dest=None)` still defaults to writing next to the source; the UI
+  always passes an explicit destination.
 - **Unchanged ZIP entries are copied byte-for-byte** with their original `ZipInfo`
   (name, order, timestamp, compression method). Only XML parts containing a removed
   element are re-created.

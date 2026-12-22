@@ -8,6 +8,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
+from dataclasses import replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import __version__, dnd
@@ -17,7 +18,7 @@ from .i18n import LANGUAGE_NAMES, detect_system_language, set_language, tr
 from .icon import load_window_icon
 from .settings_store import Settings, SettingsStore
 from .update_checker import UpdateInfo, check_for_update
-from .xlsx import FileResult, ProtectionTags, unprotect_file
+from .xlsx import FileResult, ProtectionTags, output_name_for, unprotect_file
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,7 @@ class MainWindow:
         self.root.title(f"{tr('app.title')} {__version__}")
         self.root.geometry(f"{config.window_width}x{config.window_height}")
         self.root.minsize(760, 480)
-        self.root.rowconfigure(3, weight=1)
+        self.root.rowconfigure(4, weight=1)
         self.root.columnconfigure(0, weight=1)
         ttk.Style(self.root).theme_use("clam")
 
@@ -81,10 +82,15 @@ class MainWindow:
         self.workbook_protection_var = tk.BooleanVar(
             master=root, value=self._settings.remove_workbook_protection
         )
+        self.output_dir_var = tk.StringVar(
+            master=root,
+            value=self._settings.output_dir or config.default_output_directory(),
+        )
 
         self._build_menu()
         self._build_toolbar()
         self._build_options()
+        self._build_output_row()
         self._build_file_list()
         self._build_status()
         self._setup_dnd()
@@ -188,9 +194,21 @@ class MainWindow:
         )
         self.protected_ranges_check.pack(anchor=tk.W, pady=1)
 
+    def _build_output_row(self) -> None:
+        row = ttk.Frame(self.root, padding=(8, 0, 8, 6))
+        row.grid(row=3, column=0, sticky="ew")
+        row.columnconfigure(1, weight=1)
+        ttk.Label(row, text=tr("output.label")).grid(row=0, column=0, sticky="w", padx=(0, 8))
+        self.output_entry = ttk.Entry(row, textvariable=self.output_dir_var)
+        self.output_entry.grid(row=0, column=1, sticky="ew")
+        self.output_button = ttk.Button(
+            row, text=tr("output.change"), command=self.choose_output_dir
+        )
+        self.output_button.grid(row=0, column=2, padx=(8, 0))
+
     def _build_file_list(self) -> None:
         frame = ttk.Frame(self.root, padding=(8, 0))
-        frame.grid(row=3, column=0, sticky="nsew")
+        frame.grid(row=4, column=0, sticky="nsew")
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
 
@@ -218,7 +236,7 @@ class MainWindow:
 
     def _build_status(self) -> None:
         statusbar = ttk.Frame(self.root, padding=(8, 4))
-        statusbar.grid(row=4, column=0, sticky="ew")
+        statusbar.grid(row=5, column=0, sticky="ew")
         self.progress_bar = ttk.Progressbar(
             statusbar, orient="horizontal", mode="determinate", length=220
         )
@@ -276,8 +294,10 @@ class MainWindow:
             self.remove_button,
             self.clear_button,
             self.process_button,
+            self.output_button,
         ):
             button.state(state)
+        self.output_entry.state(["!disabled"] if enabled else ["disabled"])
 
     # --- File list ---
 
@@ -398,6 +418,23 @@ class MainWindow:
 
     # --- Options and settings ---
 
+    def choose_output_dir(self) -> None:
+        """Ask for the folder that receives unprotected copies."""
+        if self._processing_running or self._closing:
+            return
+        current = (
+            self.output_dir_var.get().strip() or config.default_output_directory()
+        )
+        chosen = filedialog.askdirectory(
+            parent=self.root,
+            title=tr("dialog.output_folder.title"),
+            initialdir=current,
+        )
+        if not chosen:
+            return
+        self.output_dir_var.set(chosen)
+        self._save_settings(self._snapshot_settings())
+
     def _current_tags(self) -> ProtectionTags:
         return ProtectionTags(
             sheet_protection=bool(self.sheet_protection_var.get()),
@@ -420,22 +457,15 @@ class MainWindow:
             remove_sheet_protection=tags.sheet_protection,
             remove_protected_ranges=tags.protected_ranges,
             remove_workbook_protection=tags.workbook_protection,
+            output_dir=self.output_dir_var.get().strip() or None,
         )
 
     def _on_options_changed(self) -> None:
         self._save_settings(self._snapshot_settings())
 
     def _on_language_selected(self) -> None:
-        selected = self.language_var.get()
-        settings = self._snapshot_settings()
         self._save_settings(
-            Settings(
-                language=selected,
-                check_updates=settings.check_updates,
-                remove_sheet_protection=settings.remove_sheet_protection,
-                remove_protected_ranges=settings.remove_protected_ranges,
-                remove_workbook_protection=settings.remove_workbook_protection,
-            )
+            replace(self._snapshot_settings(), language=self.language_var.get())
         )
         self._message_dialog = MessageDialog.show_info(
             tr("dialog.language.title"),
@@ -466,6 +496,22 @@ class MainWindow:
             )
             return
 
+        output_dir = Path(
+            self.output_dir_var.get().strip() or config.default_output_directory()
+        ).expanduser()
+        try:
+            output_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            logger.info("Could not create output folder %s: %s", output_dir, exc)
+            message = tr(
+                "dialog.error.output_folder", path=str(output_dir), error=str(exc)
+            )
+            self.status_var.set(message)
+            self._message_dialog = MessageDialog.show_error(
+                tr("state.error"), message, parent=self.root
+            )
+            return
+
         self._processing_running = True
         self._batch_processed = 0
         self._batch_removed = 0
@@ -476,16 +522,21 @@ class MainWindow:
         for iid in items:
             self._set_row(iid, tr("state.queued"), "", "queued")
         threading.Thread(
-            target=self._processing_worker, args=(items, tags), daemon=True
+            target=self._processing_worker,
+            args=(items, tags, output_dir),
+            daemon=True,
         ).start()
 
-    def _processing_worker(self, items: List[str], tags: ProtectionTags) -> None:
+    def _processing_worker(
+        self, items: List[str], tags: ProtectionTags, output_dir: Path
+    ) -> None:
         total = len(items)
         for index, iid in enumerate(items, start=1):
             source = Path(iid)
             self._events.put(("progress", index, total, source.name))
+            destination = output_dir / output_name_for(source)
             try:
-                result = self._processor(source, tags)
+                result = self._processor(source, tags, destination)
             except Exception as exc:
                 logger.info("Processing failed for %s: %s", source, exc)
                 result = FileResult(

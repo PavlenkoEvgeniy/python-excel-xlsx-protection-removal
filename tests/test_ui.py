@@ -5,6 +5,7 @@ import tkinter as tk
 from pathlib import Path
 
 from xlsx_unlocker import __version__
+from xlsx_unlocker.config import config
 from xlsx_unlocker.dialogs import UpdateDialog
 from xlsx_unlocker.i18n import tr
 from xlsx_unlocker.settings_store import Settings
@@ -52,8 +53,8 @@ class FakeProcessor:
         self.gate = gate
         self.calls = []
 
-    def __call__(self, source, tags):
-        self.calls.append((source, tags))
+    def __call__(self, source, tags, dest):
+        self.calls.append((source, tags, dest))
         if self.gate is not None:
             self.gate.wait(2)
         if self.error is not None:
@@ -274,7 +275,7 @@ def test_remove_selected_and_clear(tk_root, tmp_path):
     window.close()
 
 
-def test_options_and_settings_persistence(tk_root):
+def test_options_and_settings_persistence(tk_root, tmp_path):
     store = MemorySettingsStore(
         Settings(
             language="en",
@@ -285,6 +286,8 @@ def test_options_and_settings_persistence(tk_root):
         )
     )
     window = make_window(tk_root, store=store)
+    output_dir = str(tmp_path / "results")
+    window.output_dir_var.set(output_dir)
 
     window.protected_ranges_var.set(True)
     window.workbook_protection_var.set(True)
@@ -295,6 +298,7 @@ def test_options_and_settings_persistence(tk_root):
         remove_sheet_protection=True,
         remove_protected_ranges=True,
         remove_workbook_protection=True,
+        output_dir=output_dir,
     )
     assert window._current_tags() == ProtectionTags(True, True, True)
     assert window._settings is store.saved[-1]
@@ -343,6 +347,8 @@ def test_process_batch_with_real_processor(tk_root, tmp_path):
     broken.write_bytes(b"not a zip")
 
     window = make_window(tk_root, processor=unprotect_file)
+    output_dir = tmp_path / "out"
+    window.output_dir_var.set(str(output_dir))
     window.protected_ranges_var.set(True)
     window.add_files([protected, clean, broken])
     window.process_files()
@@ -368,7 +374,8 @@ def test_process_batch_with_real_processor(tk_root, tmp_path):
     )
     assert window.progress_bar["value"] == 3
     assert window.process_button.instate(["!disabled"])
-    assert (tmp_path / "protected_unprotected.xlsx").exists()
+    assert (output_dir / "protected_unprotected.xlsx").exists()
+    assert not (tmp_path / "protected_unprotected.xlsx").exists()
     assert window._batch_processed == 3
     window.close()
 
@@ -380,14 +387,16 @@ def test_process_progress_and_worker_exception(tk_root, tmp_path):
     )
     window = make_window(tk_root, processor=processor)
     source = tmp_path / "a.xlsx"
+    window.output_dir_var.set(str(tmp_path / "out"))
     window.tree.insert("", "end", iid=str(source.resolve()), values=(source.name, "", ""))
     window.process_files()
     assert pump(tk_root, lambda: "a.xlsx" in window.status_var.get())
     gate.set()
     assert pump(tk_root, lambda: not window._processing_running)
     assert rows(window)[0][1] == tr("state.error")
+    assert processor.calls[0][2] == tmp_path / "out" / "a_unprotected.xlsx"
 
-    def worker_exception(source, tags):
+    def worker_exception(source, tags, dest):
         raise RuntimeError()
 
     window._processor = worker_exception
@@ -665,4 +674,56 @@ def test_add_paths_skips_unreadable_folder(tk_root, tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "iterdir", fail_iterdir)
     assert window.add_paths([folder]) == 0
     assert rows(window) == []
+    window.close()
+
+
+def test_output_folder_default_and_chooser(tk_root, tmp_path, monkeypatch):
+    window = make_window(tk_root)
+    assert window.output_dir_var.get() == config.default_output_directory()
+    assert window.output_entry.cget("state") != "disabled"
+
+    calls = []
+    monkeypatch.setattr(
+        mw.filedialog,
+        "askdirectory",
+        lambda **kwargs: calls.append(kwargs) or "",
+    )
+    window.choose_output_dir()
+    assert calls[0]["title"] == tr("dialog.output_folder.title")
+    assert calls[0]["initialdir"] == config.default_output_directory()
+    assert window.output_dir_var.get() == config.default_output_directory()
+
+    chosen = tmp_path / "chosen"
+    monkeypatch.setattr(
+        mw.filedialog,
+        "askdirectory",
+        lambda **kwargs: str(chosen),
+    )
+    window.choose_output_dir()
+    assert window.output_dir_var.get() == str(chosen)
+    assert window._settings.output_dir == str(chosen)
+    assert window._settings_store.saved[-1].output_dir == str(chosen)
+
+    window._processing_running = True
+    window.choose_output_dir()
+    window._processing_running = False
+    window._closing = True
+    window.choose_output_dir()
+    window._closing = False
+    window.close()
+
+
+def test_output_folder_creation_failure_aborts_batch(tk_root, tmp_path):
+    window = make_window(tk_root)
+    blocker = tmp_path / "blocker"
+    blocker.write_text("file", encoding="utf-8")
+    window.output_dir_var.set(str(blocker))
+    window.add_files([make_xlsx(tmp_path / "book.xlsx")])
+    window.process_files()
+    assert not window._processing_running
+    assert window._message_dialog is not None
+    assert str(blocker) in window.status_var.get()
+    window._message_dialog.window.destroy()
+    window._message_dialog = None
+    assert window.process_button.instate(["!disabled"])
     window.close()

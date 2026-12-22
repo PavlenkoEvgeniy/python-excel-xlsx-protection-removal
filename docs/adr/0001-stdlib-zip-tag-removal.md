@@ -35,5 +35,6 @@ into place with `os.replace`.
   requirement). Non-UTF-8 exotic archives are not supported.
 - A paired element without a closing tag is not removed (the file is invalid XML
   anyway); malformed archives surface as a per-file error, not a crash.
-- Original files are never touched: results are separate `_unprotected.xlsx` copies,
-  which makes re-runs idempotent and safe.
+- Original files are never touched: results are separate `_unprotected.xlsx` copies
+  in the output folder (default `processed_xlsx` on the Desktop), which makes re-runs
+  idempotent and safe.

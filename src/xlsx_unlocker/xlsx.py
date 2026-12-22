@@ -82,9 +82,14 @@ class FileResult:
         return self.error is None
 
 
+def output_name_for(source: Path) -> str:
+    """Return the default result file name for ``source``."""
+    return f"{source.stem}{OUTPUT_SUFFIX}{source.suffix}"
+
+
 def output_path_for(source: Path) -> Path:
     """Return the default result path next to the original file."""
-    return source.with_name(f"{source.stem}{OUTPUT_SUFFIX}{source.suffix}")
+    return source.with_name(output_name_for(source))
 
 
 def _tag_pattern(tag: str) -> re.Pattern[bytes]:

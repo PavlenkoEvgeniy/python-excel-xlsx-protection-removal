@@ -21,8 +21,10 @@ Version **0.1.0**
   background thread with per-file statuses and a summary
 - 🖱️ **Drag & drop** — drop files or a folder straight onto the window (folders
   contribute their `.xlsx` files; requires optional `tkinterdnd2`, included in installers)
-- 🛡️ **Originals untouched** — results are saved next to the source as
-  `<name>_unprotected.xlsx`; every untouched archive entry is copied byte-for-byte
+- 📁 **Output folder** — results go to `processed_xlsx` on the Desktop by default;
+  choose any folder in the window (the choice is saved). Originals are never modified
+- 🛡️ **Originals untouched** — results are saved as `<name>_unprotected.xlsx`; every
+  untouched archive entry is copied byte-for-byte
 - 🧩 **No runtime dependencies** — standard library only (`zipfile`); no `openpyxl`
   and no Pillow at runtime
 - 🌍 **Interface languages** — English and Russian, chosen from the OS locale and
@@ -54,11 +56,17 @@ with children, namespace-prefixed tags, and attributes with quoted values are
 handled. XML parts without matching elements and all non-XML entries (images,
 printer settings, styles, …) are copied unchanged.
 
-The result is written atomically to `<name>_unprotected.xlsx` in the same folder.
-The original file is never modified. Files where nothing was found are reported
-as **No protection found** and no copy is created. An existing result file with
-the same name is replaced. This does not decrypt password-protected workbooks
-(encrypted ZIP/OLE containers) — such files are reported as errors.
+The result is written atomically as `<name>_unprotected.xlsx` into the output folder.
+By default that is `processed_xlsx` on the Desktop (`~/Desktop/processed_xlsx` on
+Linux/macOS, `%USERPROFILE%\Desktop\processed_xlsx` on Windows); when there is no
+Desktop folder, the home directory is used. Use **Save to** / **Change…** in the window
+to pick another folder; the chosen path is remembered in the settings. The output
+folder is created automatically when processing starts.
+
+The original file is never modified. Files where nothing was found are reported as
+**No protection found** and no copy is created. An existing result file with the same
+name is replaced. This does not decrypt password-protected workbooks (encrypted
+ZIP/OLE containers) — such files are reported as errors.
 
 ## 📦 Download
 
@@ -132,9 +140,10 @@ Preferences are stored in the platform config directory:
 - Windows: `%APPDATA%\xlsx-unlocker\settings.json`
 - macOS: `~/Library/Application Support/xlsx-unlocker/settings.json`
 
-They include the interface language, the automatic update-check switch, and the
-three removal checkboxes. A corrupt file is ignored and invalid fields fall back
-to defaults. The log file is `app.log` next to `settings.json`.
+They include the interface language, the automatic update-check switch, the
+three removal checkboxes, and the chosen output folder. A corrupt file is ignored
+and invalid fields fall back to defaults. The log file is `app.log` next to
+`settings.json`.
 
 ## 🧪 Development
 
