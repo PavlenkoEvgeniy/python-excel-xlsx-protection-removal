@@ -43,9 +43,9 @@ scans every `.xml` entry, and removes the selected protection elements:
 
 | Checkbox | XML element | Where it lives |
 |----------|-------------|----------------|
-| `sheetProtection — sheet protection` | `<sheetProtection .../>` | `xl/worksheets/sheetN.xml` |
-| `protectedRanges — protected ranges` | `<protectedRanges>...</protectedRanges>` | `xl/worksheets/sheetN.xml` |
-| `workbookProtection — workbook protection` | `<workbookProtection .../>` | `xl/workbook.xml` |
+| `Remove sheet protection` | `<sheetProtection .../>` | `xl/worksheets/sheetN.xml` |
+| `Remove range protection` | `<protectedRanges>...</protectedRanges>` | `xl/worksheets/sheetN.xml` |
+| `Remove workbook protection` | `<workbookProtection .../>` | `xl/workbook.xml` |
 
 By default only `sheetProtection` is checked. Self-closing tags, paired elements
 with children, namespace-prefixed tags, and attributes with quoted values are

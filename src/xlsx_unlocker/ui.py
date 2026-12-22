@@ -165,27 +165,27 @@ class MainWindow:
             self.root, text=tr("options.frame"), padding=(10, 6)
         )
         options.grid(row=2, column=0, sticky="ew", padx=8, pady=(0, 6))
-        self.sheet_protection_check = ttk.Checkbutton(
-            options,
-            text=tr("options.sheet_protection"),
-            variable=self.sheet_protection_var,
-            command=self._on_options_changed,
-        )
-        self.sheet_protection_check.pack(side=tk.LEFT)
-        self.protected_ranges_check = ttk.Checkbutton(
-            options,
-            text=tr("options.protected_ranges"),
-            variable=self.protected_ranges_var,
-            command=self._on_options_changed,
-        )
-        self.protected_ranges_check.pack(side=tk.LEFT, padx=(16, 0))
         self.workbook_protection_check = ttk.Checkbutton(
             options,
             text=tr("options.workbook_protection"),
             variable=self.workbook_protection_var,
             command=self._on_options_changed,
         )
-        self.workbook_protection_check.pack(side=tk.LEFT, padx=(16, 0))
+        self.workbook_protection_check.pack(anchor=tk.W, pady=1)
+        self.sheet_protection_check = ttk.Checkbutton(
+            options,
+            text=tr("options.sheet_protection"),
+            variable=self.sheet_protection_var,
+            command=self._on_options_changed,
+        )
+        self.sheet_protection_check.pack(anchor=tk.W, pady=1)
+        self.protected_ranges_check = ttk.Checkbutton(
+            options,
+            text=tr("options.protected_ranges"),
+            variable=self.protected_ranges_var,
+            command=self._on_options_changed,
+        )
+        self.protected_ranges_check.pack(anchor=tk.W, pady=1)
 
     def _build_file_list(self) -> None:
         frame = ttk.Frame(self.root, padding=(8, 0))

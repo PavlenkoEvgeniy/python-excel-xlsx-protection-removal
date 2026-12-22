@@ -125,6 +125,12 @@ def test_initial_layout_and_defaults(tk_root):
     assert window.tree.heading("file")["text"] == tr("column.file")
     assert window.tree.heading("status")["text"] == tr("column.status")
     assert window.tree.heading("details")["text"] == tr("column.details")
+    assert window.workbook_protection_check.cget("text") == "Remove workbook protection"
+    assert window.sheet_protection_check.cget("text") == "Remove sheet protection"
+    assert window.protected_ranges_check.cget("text") == "Remove range protection"
+    assert window.workbook_protection_check.pack_info()["side"] == "top"
+    assert window.sheet_protection_check.pack_info()["side"] == "top"
+    assert window.protected_ranges_check.pack_info()["side"] == "top"
     tk_root.update_idletasks()
     window.close()
 
