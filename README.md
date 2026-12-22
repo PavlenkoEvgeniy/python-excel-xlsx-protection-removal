@@ -156,6 +156,11 @@ and publishes a release when a `v*` tag is pushed. Releases contain `.deb`,
 See `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`, and `openspec/` for architecture,
 domain vocabulary, decisions, and specifications.
 
-## 📄 License
+## ℹ️ About
 
-MIT — see `LICENSE.md`.
+- **Version:** 0.1.0
+- **License:** MIT
+- **Author:** Pavlenko Evgeniy
+- **Email:** [pavlenkoevgeniy85@gmail.com](mailto:pavlenkoevgeniy85@gmail.com)
+
+Copyright © 2026
