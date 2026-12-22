@@ -64,19 +64,24 @@ independent of Tkinter so they are testable headless and reusable:
   three `remove_*` checkboxes) with per-field validation/fallback and atomic writes.
 - `i18n.py` — JSON catalogs in `locales/` (`en`, `ru`), symbolic keys, English
   fallback, OS-locale detection.
-- `ui.py` — Tkinter main window: toolbar, three checkboxes, file list `Treeview` with
-  per-file statuses and details, native window menu (`tk.Menu` attached to the
-  root like `python-image-manipulator`), background batch worker and background
-  update worker. Worker
-  threads never touch Tk; events go through `queue.Queue` polled on the main thread.
+- `ui.py` — Tkinter main window: toolbar, three vertically stacked checkboxes, file
+  list `Treeview` with per-file statuses and details, native window menu (`tk.Menu`
+  attached to the root like `python-image-manipulator`), background batch worker and
+  background update worker. `_setup_dnd()` registers every widget (except menus) as a
+  drop target; dropped files and folders go through `add_paths()` (folders are scanned
+  non-recursively). Worker threads never touch Tk; events go through `queue.Queue`
+  polled on the main thread.
+- `dnd.py` — optional `tkinterdnd2` import exposing `HAS_DND` and `DND_FILES`.
 - `dialogs.py` / `positioning.py` / `icon.py` / `browser.py` / `logging_config.py` /
   `app.py` — About, update and message dialogs, monitor-aware centering, Tk-native PNG
   icon loading, HTTPS-only browser opener, rotating file log, and bootstrap.
 
 ### Invariants
 
-- **Runtime is stdlib + Tkinter only.** No Pillow, no openpyxl, no third-party imports
-  in `src/`. `Pillow` lives only in the `dev` extra for `tools/generate_icon.py`.
+- **Runtime is stdlib + Tkinter only.** No Pillow, no openpyxl; the only optional
+  third-party runtime dependency is `tkinterdnd2` (extra `dnd`), imported lazily via
+  `dnd.py` / `app.create_root()` and guarded everywhere. `Pillow` lives only in the
+  `dev` extra for `tools/generate_icon.py`.
 - **`xlsx.py` and `update_checker.py` must not import Tkinter.**
 - **Originals are never modified.** Results are written to `<stem>_unprotected.xlsx`
   next to the source; existing result files are replaced atomically. When no selected

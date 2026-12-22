@@ -560,3 +560,109 @@ def test_menubar_is_attached_to_root(tk_root):
     assert window._file_menu.entrycget(0, "label") == tr("menu.file.add_files")
     assert window._help_menu.entrycget(0, "label") == tr("menu.help.check_updates")
     window.close()
+
+
+class DropEvent:
+    def __init__(self, data):
+        self.data = data
+
+
+def test_setup_dnd_disabled(tk_root, monkeypatch):
+    window = make_window(tk_root)
+    registered = []
+    monkeypatch.setattr(mw.dnd, "HAS_DND", False)
+    monkeypatch.setattr(window, "_register_drop_target", registered.append)
+    window._setup_dnd()
+    assert registered == []
+    window.close()
+
+
+def test_setup_dnd_registers_all_widgets_except_menus(tk_root, monkeypatch):
+    registered = []
+    monkeypatch.setattr(mw.dnd, "HAS_DND", True)
+    monkeypatch.setattr(MainWindow, "_register_drop_target", lambda self, widget: registered.append(widget))
+    window = make_window(tk_root)
+    assert window.root in registered
+    assert window.tree in registered
+    assert not any(isinstance(widget, tk.Menu) for widget in registered)
+    window.close()
+
+
+def test_register_drop_target_success_and_failure(tk_root):
+    window = make_window(tk_root)
+
+    class GoodWidget:
+        def __init__(self):
+            self.calls = []
+
+        def drop_target_register(self, kind):
+            self.calls.append(("register", kind))
+
+        def dnd_bind(self, event, callback):
+            self.calls.append(("bind", event, callback))
+
+    good = GoodWidget()
+    window._register_drop_target(good)
+    assert good.calls == [
+        ("register", mw.dnd.DND_FILES),
+        ("bind", "<<Drop>>", window._on_drop),
+    ]
+
+    class BadWidget:
+        pass
+
+    window._register_drop_target(BadWidget())
+    window.close()
+
+
+def test_on_drop_adds_files_and_folders(tk_root, tmp_path):
+    window = make_window(tk_root)
+    spaced = make_xlsx(tmp_path / "my form.xlsx")
+    other = make_xlsx(tmp_path / "other.xlsx")
+    text = tmp_path / "notes.txt"
+    text.write_text("x", encoding="utf-8")
+    folder = tmp_path / "dropped"
+    folder.mkdir()
+    make_xlsx(folder / "inside.xlsx")
+    (folder / "readme.txt").write_text("x", encoding="utf-8")
+    nested = folder / "nested"
+    nested.mkdir()
+    make_xlsx(nested / "nested.xlsx")
+
+    data = f"{{{spaced}}} {{{folder}}} {{{text}}}"
+    window._on_drop(DropEvent(data))
+    assert [row[0] for row in rows(window)] == ["my form.xlsx", "inside.xlsx"]
+
+    window._on_drop(DropEvent(f"{{{other}}}"))
+    assert [row[0] for row in rows(window)] == ["my form.xlsx", "inside.xlsx", "other.xlsx"]
+    window.close()
+
+
+def test_on_drop_guards_and_bad_data(tk_root, tmp_path, monkeypatch):
+    window = make_window(tk_root)
+    source = make_xlsx(tmp_path / "book.xlsx")
+    window._processing_running = True
+    window._on_drop(DropEvent(f"{{{source}}}"))
+    window._processing_running = False
+    window._closing = True
+    window._on_drop(DropEvent(f"{{{source}}}"))
+    window._closing = False
+    assert rows(window) == []
+
+    window._on_drop(DropEvent("{"))
+    assert rows(window) == []
+    window.close()
+
+
+def test_add_paths_skips_unreadable_folder(tk_root, tmp_path, monkeypatch):
+    window = make_window(tk_root)
+    folder = tmp_path / "locked"
+    folder.mkdir()
+
+    def fail_iterdir(path):
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(Path, "iterdir", fail_iterdir)
+    assert window.add_paths([folder]) == 0
+    assert rows(window) == []
+    window.close()

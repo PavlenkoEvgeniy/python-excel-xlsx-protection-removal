@@ -21,6 +21,16 @@ def default_log_file() -> Path:
     return default_settings_path().parent / "app.log"
 
 
+def create_root() -> tk.Tk:
+    """Create the root window, using drag & drop support when available."""
+    try:
+        from tkinterdnd2 import TkinterDnD
+
+        return TkinterDnD.Tk()
+    except Exception:
+        return tk.Tk()
+
+
 def main() -> None:
     """Application entry point."""
     log_file = str(default_log_file())
@@ -33,7 +43,7 @@ def main() -> None:
         tk.TkVersion,
         log_file,
     )
-    root = tk.Tk()
+    root = create_root()
     store = SettingsStore(default_settings_path())
     MainWindow(root, store)
     root.mainloop()

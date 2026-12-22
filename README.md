@@ -19,6 +19,8 @@ Version **0.1.0**
   run; the selection is saved between launches
 - 📦 **Batch processing** — add files or a whole folder, process everything in a
   background thread with per-file statuses and a summary
+- 🖱️ **Drag & drop** — drop files or a folder straight onto the window (folders
+  contribute their `.xlsx` files; requires optional `tkinterdnd2`, included in installers)
 - 🛡️ **Originals untouched** — results are saved next to the source as
   `<name>_unprotected.xlsx`; every untouched archive entry is copied byte-for-byte
 - 🧩 **No runtime dependencies** — standard library only (`zipfile`); no `openpyxl`
@@ -90,7 +92,9 @@ source .venv/bin/activate  # Linux/macOS
 pip install -e ".[dev]"
 ```
 
-Runtime dependencies: only the Python standard library and Tkinter. `Pillow` is a
+Runtime dependencies: only the Python standard library and Tkinter. Drag & drop uses
+the optional `tkinterdnd2` package (`pip install -e ".[dnd]"`); without it the
+application still works through the Add Files and Add Folder buttons. `Pillow` is a
 development-only dependency used to generate the icon.
 
 ## 🚀 Running

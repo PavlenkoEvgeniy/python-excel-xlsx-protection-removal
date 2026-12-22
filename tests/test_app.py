@@ -1,4 +1,6 @@
 import logging
+import sys
+import types
 
 from xlsx_unlocker import app as app_module
 from xlsx_unlocker.settings_store import SettingsStore
@@ -26,6 +28,23 @@ def test_default_log_file(monkeypatch, tmp_path):
     assert app_module.default_log_file() == settings_path.parent / "app.log"
 
 
+def test_create_root_prefers_tkinterdnd2(monkeypatch):
+    class FakeTk:
+        kind = "dnd"
+
+    fake_module = types.SimpleNamespace(TkinterDnD=types.SimpleNamespace(Tk=FakeTk))
+    monkeypatch.setitem(sys.modules, "tkinterdnd2", fake_module)
+    root = app_module.create_root()
+    assert isinstance(root, FakeTk)
+
+
+def test_create_root_falls_back_to_plain_tk(monkeypatch):
+    sentinel = object()
+    monkeypatch.setitem(sys.modules, "tkinterdnd2", None)
+    monkeypatch.setattr(app_module.tk, "Tk", lambda: sentinel)
+    assert app_module.create_root() is sentinel
+
+
 def test_main_composes_application(monkeypatch, tmp_path):
     calls = {}
 
@@ -39,7 +58,7 @@ def test_main_composes_application(monkeypatch, tmp_path):
 
     log_path = tmp_path / "app.log"
     settings_path = tmp_path / "settings.json"
-    monkeypatch.setattr(app_module.tk, "Tk", FakeRoot)
+    monkeypatch.setattr(app_module, "create_root", lambda: FakeRoot())
     monkeypatch.setattr(app_module, "MainWindow", FakeWindow)
     monkeypatch.setattr(
         app_module,

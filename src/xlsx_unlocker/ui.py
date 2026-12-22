@@ -10,7 +10,7 @@ from pathlib import Path
 from tkinter import filedialog, ttk
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import __version__
+from . import __version__, dnd
 from .config import config
 from .dialogs import AboutDialog, MessageDialog, UpdateDialog
 from .i18n import LANGUAGE_NAMES, detect_system_language, set_language, tr
@@ -87,6 +87,7 @@ class MainWindow:
         self._build_options()
         self._build_file_list()
         self._build_status()
+        self._setup_dnd()
 
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<Delete>", lambda event: self.remove_selected())
@@ -227,6 +228,44 @@ class MainWindow:
         )
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
+    # --- Drag & drop ---
+
+    def _setup_dnd(self) -> None:
+        """Enable drag & drop on the window and its widgets when available."""
+        if not dnd.HAS_DND:
+            return
+        for widget in self._drop_targets():
+            self._register_drop_target(widget)
+
+    def _drop_targets(self) -> List[tk.Misc]:
+        """Return the root and all its descendant widgets except menus."""
+        targets: List[tk.Misc] = []
+        stack: List[tk.Misc] = [self.root]
+        while stack:
+            widget = stack.pop()
+            if not isinstance(widget, tk.Menu):
+                targets.append(widget)
+            stack.extend(widget.winfo_children())
+        return targets
+
+    def _register_drop_target(self, widget: tk.Misc) -> None:
+        try:
+            widget.drop_target_register(dnd.DND_FILES)
+            widget.dnd_bind("<<Drop>>", self._on_drop)
+        except Exception as exc:
+            logger.warning("Could not enable drag & drop on %s: %s", widget, exc)
+
+    def _on_drop(self, event) -> None:
+        """Add dropped files and folders (folders are scanned non-recursively)."""
+        if self._processing_running or self._closing:
+            return
+        try:
+            raw_paths = self.root.tk.splitlist(event.data)
+        except tk.TclError:
+            logger.warning("Could not parse dropped paths: %s", getattr(event, "data", ""))
+            return
+        self.add_paths([Path(path) for path in raw_paths])
+
     # --- Enable/disable ---
 
     def _set_controls_enabled(self, enabled: bool) -> None:
@@ -303,11 +342,7 @@ class MainWindow:
             return
         folder = Path(chosen)
         try:
-            candidates = sorted(
-                path
-                for path in folder.iterdir()
-                if path.is_file() and path.suffix.lower() == ".xlsx"
-            )
+            candidates = self._xlsx_in_folder(folder)
         except OSError as exc:
             logger.info("Could not list folder %s: %s", folder, exc)
             self._message_dialog = MessageDialog.show_error(
@@ -323,6 +358,27 @@ class MainWindow:
             )
             return
         self.add_files(candidates)
+
+    @staticmethod
+    def _xlsx_in_folder(folder: Path) -> List[Path]:
+        return sorted(
+            path
+            for path in folder.iterdir()
+            if path.is_file() and path.suffix.lower() == ".xlsx"
+        )
+
+    def add_paths(self, paths: List[Path]) -> int:
+        """Add files and folders; folders contribute their ``.xlsx`` files."""
+        files: List[Path] = []
+        for path in paths:
+            if path.is_dir():
+                try:
+                    files.extend(self._xlsx_in_folder(path))
+                except OSError as exc:
+                    logger.info("Could not list folder %s: %s", path, exc)
+            else:
+                files.append(path)
+        return self.add_files(files)
 
     def remove_selected(self) -> None:
         """Remove selected rows from the list."""

@@ -44,6 +44,9 @@ dev = [
     "pytest-cov>=4.0.0",
     "Pillow>=10.0.0",
 ]
+dnd = [
+    "tkinterdnd2>=0.3.0",
+]
 
 [project.scripts]
 xlsx-unlocker = "xlsx_unlocker.app:main"

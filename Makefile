@@ -30,6 +30,7 @@ pyinstaller:
 	PYTHONPATH=src pyinstaller --onefile --windowed \
 		--icon=$$icon \
 		--collect-data=xlsx_unlocker \
+		--hidden-import=tkinterdnd2 \
 		--name XlsxUnlocker main.py
 
 clean:
