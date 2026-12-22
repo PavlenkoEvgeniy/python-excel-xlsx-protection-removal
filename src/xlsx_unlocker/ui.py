@@ -252,8 +252,12 @@ class MainWindow:
         """Enable drag & drop on the window and its widgets when available."""
         if not dnd.HAS_DND:
             return
+        failed = 0
         for widget in self._drop_targets():
-            self._register_drop_target(widget)
+            if not self._register_drop_target(widget):
+                failed += 1
+        if failed:
+            logger.warning("Drag & drop could not be enabled on %d widgets", failed)
 
     def _drop_targets(self) -> List[tk.Misc]:
         """Return the root and all its descendant widgets except menus."""
@@ -266,12 +270,14 @@ class MainWindow:
             stack.extend(widget.winfo_children())
         return targets
 
-    def _register_drop_target(self, widget: tk.Misc) -> None:
+    def _register_drop_target(self, widget: tk.Misc) -> bool:
         try:
             widget.drop_target_register(dnd.DND_FILES)
             widget.dnd_bind("<<Drop>>", self._on_drop)
         except Exception as exc:
-            logger.warning("Could not enable drag & drop on %s: %s", widget, exc)
+            logger.debug("Could not enable drag & drop on %s: %s", widget, exc)
+            return False
+        return True
 
     def _on_drop(self, event) -> None:
         """Add dropped files and folders (folders are scanned non-recursively)."""

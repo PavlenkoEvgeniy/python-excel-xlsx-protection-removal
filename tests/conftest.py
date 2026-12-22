@@ -1,3 +1,4 @@
+import gc
 import tkinter as tk
 
 import pytest
@@ -14,6 +15,7 @@ def reset_language():
 
 @pytest.fixture
 def tk_root():
+    gc.collect()
     try:
         root = tk.Tk()
     except tk.TclError as exc:  # pragma: no cover - headless environment without xvfb
@@ -24,3 +26,4 @@ def tk_root():
         root.destroy()
     except tk.TclError:
         pass
+    gc.collect()

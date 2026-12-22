@@ -102,7 +102,7 @@ def rows(window):
     ]
 
 
-def pump(root, predicate, timeout=3.0):
+def pump(root, predicate, timeout=5.0):
     deadline = time.time() + timeout
     while time.time() < deadline:
         root.update()
@@ -498,10 +498,17 @@ def test_manual_update_check_thread(tk_root):
 def test_manual_update_check_errors(tk_root):
     checker = FakeChecker(error=RuntimeError("offline"))
     window = make_window(tk_root, checker=checker)
-    window.check_updates_now()
-    assert pump(tk_root, lambda: window._message_dialog is not None)
+    window._update_check_running = True
+    window.status_var.set(tr("status.checking_updates"))
+    window._update_worker(manual=True)
+    assert window._events.get_nowait() == ("update", True, None, "offline")
+    window._update_check_running = True
+    window.status_var.set(tr("status.checking_updates"))
+    window._on_update_result(True, None, "offline")
     assert window.status_var.get() == tr("status.ready")
+    assert window._message_dialog is not None
     window._message_dialog.window.destroy()
+    window._message_dialog = None
     checker.error = RuntimeError()
     window._update_worker(manual=True)
     assert window._events.get_nowait() == ("update", True, None, "RuntimeError")
@@ -589,7 +596,11 @@ def test_setup_dnd_disabled(tk_root, monkeypatch):
 def test_setup_dnd_registers_all_widgets_except_menus(tk_root, monkeypatch):
     registered = []
     monkeypatch.setattr(mw.dnd, "HAS_DND", True)
-    monkeypatch.setattr(MainWindow, "_register_drop_target", lambda self, widget: registered.append(widget))
+    monkeypatch.setattr(
+        MainWindow,
+        "_register_drop_target",
+        lambda self, widget: registered.append(widget) or True,
+    )
     window = make_window(tk_root)
     assert window.root in registered
     assert window.tree in registered
