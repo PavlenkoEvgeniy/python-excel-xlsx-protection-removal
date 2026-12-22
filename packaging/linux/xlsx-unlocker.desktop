@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=XLSX Unlocker
+GenericName=XLSX Protection Remover
+Comment=Remove sheet and workbook protection from XLSX files
+Exec=xlsx-unlocker
+Icon=xlsx-unlocker
+Terminal=false
+Categories=Office;Utility;
+Keywords=xlsx;excel;protection;unlock;sheetProtection;
+StartupNotify=true

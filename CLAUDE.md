@@ -1,0 +1,133 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in
+this repository.
+
+## Commands
+
+Development install (runtime has no third-party dependencies; `Pillow` is dev-only
+for the icon generator):
+
+```bash
+pip install -e ".[dev]"
+```
+
+If the repository has a local `.venv`, use `.venv/bin/python` / `.venv/bin/pytest`.
+
+Run from source:
+
+```bash
+python main.py
+python -m xlsx_unlocker
+xlsx-unlocker            # after installation
+```
+
+Tests:
+
+```bash
+make test
+python -m pytest -q
+python -m pytest tests/test_xlsx.py -v
+```
+
+Tests create a real Tk root and skip only when Tk cannot start. On headless Linux run
+them under `xvfb-run -a`.
+
+Build:
+
+```bash
+make icon            # regenerate assets/icon.{png,ico,icns}, bundled icon, packaging icon
+make pyinstaller     # one-file local build
+```
+
+CI (`.github/workflows/build.yml`) runs tests on Ubuntu, Windows, and macOS with Python
+3.14 (Linux under `xvfb-run`; macOS with `--no-cov`), builds PyInstaller binaries and
+the platform installers, and publishes a release when a `v*` tag is pushed.
+
+## Architecture
+
+One package, `src/xlsx_unlocker`. The processing core and update checker are deliberately
+independent of Tkinter so they are testable headless and reusable:
+
+- `xlsx.py` — pure processing core. `ProtectionTags` holds the three user choices
+  (`sheetProtection`, `protectedRanges`, `workbookProtection`); `remove_tags()` removes
+  selected elements from raw XML bytes with a byte pattern; `unprotect_file()` opens the
+  ZIP, rewrites only XML parts that contained a selected element, copies every other
+  entry byte-for-byte with its original `ZipInfo`, and atomically writes
+  `<stem>_unprotected.xlsx` (temporary file in the target folder + `os.replace`). It
+  returns `FileResult` and raises `XlsxError` for unreadable/encrypted archives and
+  `OSError` when the result cannot be written. If nothing matched, no file is written.
+- `update_checker.py` — optional check of the latest GitHub release, numeric version
+  comparison, and per-OS release-asset selection. Tk-free; touches the network only
+  when `check_for_update()` is called.
+- `settings_store.py` — versioned JSON settings (`language`, `check_updates`, and the
+  three `remove_*` checkboxes) with per-field validation/fallback and atomic writes.
+- `i18n.py` — JSON catalogs in `locales/` (`en`, `ru`), symbolic keys, English
+  fallback, OS-locale detection.
+- `ui.py` — Tkinter main window: toolbar, three checkboxes, file list `Treeview` with
+  per-file statuses and details, native window menu (`tk.Menu` attached to the
+  root like `python-image-manipulator`), background batch worker and background
+  update worker. Worker
+  threads never touch Tk; events go through `queue.Queue` polled on the main thread.
+- `dialogs.py` / `positioning.py` / `icon.py` / `browser.py` / `logging_config.py` /
+  `app.py` — About, update and message dialogs, monitor-aware centering, Tk-native PNG
+  icon loading, HTTPS-only browser opener, rotating file log, and bootstrap.
+
+### Invariants
+
+- **Runtime is stdlib + Tkinter only.** No Pillow, no openpyxl, no third-party imports
+  in `src/`. `Pillow` lives only in the `dev` extra for `tools/generate_icon.py`.
+- **`xlsx.py` and `update_checker.py` must not import Tkinter.**
+- **Originals are never modified.** Results are written to `<stem>_unprotected.xlsx`
+  next to the source; existing result files are replaced atomically. When no selected
+  tag is found, the result file is not created or overwritten.
+- **Unchanged ZIP entries are copied byte-for-byte** with their original `ZipInfo`
+  (name, order, timestamp, compression method). Only XML parts containing a removed
+  element are re-created.
+- **An empty tag selection is refused** both in the core (`ValueError`) and in the UI
+  (warning dialog, no run starts).
+- **Worker threads never touch Tk.** Batch processing and update checks run in daemon
+  threads and deliver events through `queue.Queue`, drained by `_poll_events` via
+  `root.after`.
+- **Network access lives only in `update_checker.py`** and only while a check runs;
+  only `https://` URLs are opened in the browser (`browser.open_url`).
+- **No hardcoded user-visible text.** Menus, labels, buttons, statuses, dialogs, and
+  file-dialog titles go through `tr()`. Logs and README stay English.
+- **The icon PNG is loaded by Tk directly.** `src/xlsx_unlocker/icon.png` is declared in
+  `[tool.setuptools.package-data]` and bundled with `--collect-data=xlsx_unlocker`.
+  Frozen builds read it from `sys._MEIPASS/xlsx_unlocker/icon.png`.
+- **A `PhotoImage` needs a surviving owner.** Assign it to its Label (`label.image =
+  photo`) in the About dialog.
+- **Settings and the pipeline use boolean fields.** `remove_sheet_protection` defaults
+  to `True`; `remove_protected_ranges` and `remove_workbook_protection` default to
+  `False`. `language` is `None` until chosen explicitly.
+- **Version consistency.** `src/xlsx_unlocker/__init__.py`, `config.AppConfig.version`,
+  `pyproject.toml`, and the README version line carry the same version;
+  `tests/test_version.py` enforces it.
+
+### Adding a UI string
+
+1. Add the key to `src/xlsx_unlocker/locales/en.json`.
+2. Add the same key with identical `{placeholders}` to `ru.json`;
+   `tests/test_i18n.py` enforces identical keys and placeholders.
+3. Call `tr("section.key", **kwargs)` with symbolic keys.
+
+### Packaging and icons
+
+- Build-time icons: `assets/icon.png` (Linux), `assets/icon.ico` (Windows), and
+  `assets/icon.icns` (macOS). The bundled window/About icon is
+  `src/xlsx_unlocker/icon.png`; the Linux package icon is
+  `packaging/linux/xlsx-unlocker.png`. `tools/generate_icon.py` regenerates all of them.
+- Linux installers are `.deb` and `.rpm` built by `packaging/linux/build_packages.sh`;
+  both install `/usr/bin/xlsx-unlocker`, a desktop entry, and a 256 px hicolor icon.
+  The RPM spec disables `__os_install_post` so the one-file payload is not stripped.
+- Windows installer is Inno Setup `packaging/windows/xlsx-unlocker.iss`, producing
+  `XlsxUnlocker-<version>-windows-setup.exe`.
+- macOS installer is `XlsxUnlocker-<version>-macos.dmg` containing `XLSX Unlocker.app`
+  and an `/Applications` symlink.
+- Release assets are installers only; do not upload raw PyInstaller binaries or `.app`
+  internals (`artifacts/**/*` would leak them).
+- Installers are unsigned; README states the SmartScreen/Gatekeeper warnings.
+- The update checker picks the installer for the running system: Linux `.deb` or
+  `.rpm` via `/etc/os-release` (falling back to available tools), Windows `setup.exe`,
+  macOS `.dmg`/`.pkg`, and the release page when no matching asset exists.

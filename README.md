@@ -1,0 +1,157 @@
+<p align="center">
+  <img src="assets/icon.png" alt="XLSX Unlocker icon" width="128">
+</p>
+
+# 🔓 XLSX Unlocker
+
+A desktop utility that removes spreadsheet protection from `.xlsx` files in bulk.
+It replaces the manual routine — rename to `.zip`, open the archive, delete
+protection tags from the XML parts, rename back — with one window. Built with
+Python and Tkinter.
+
+Version **0.1.0**
+
+## ✨ Features
+
+- 🔓 **Protection removal** — delete `sheetProtection`, `protectedRanges`, and
+  `workbookProtection` elements from XLSX XML parts
+- ☑️ **Checkboxes** — choose exactly which protection elements to remove on every
+  run; the selection is saved between launches
+- 📦 **Batch processing** — add files or a whole folder, process everything in a
+  background thread with per-file statuses and a summary
+- 🛡️ **Originals untouched** — results are saved next to the source as
+  `<name>_unprotected.xlsx`; every untouched archive entry is copied byte-for-byte
+- 🧩 **No runtime dependencies** — standard library only (`zipfile`); no `openpyxl`
+  and no Pillow at runtime
+- 🌍 **Interface languages** — English and Russian, chosen from the OS locale and
+  switchable under File → Language
+- ℹ️ **About dialog** and **update check** matching the sibling
+  `python-image-manipulator` project
+- 🎨 **Custom icon** — one icon for the window, the About dialog, and installers
+- 📦 **Installers** for Linux (`.deb`, `.rpm`), Windows (`setup.exe`), and macOS (`.dmg`)
+
+## 🖼️ Screenshot
+
+<p align="center">
+  <img src="assets/screenshot.png" alt="XLSX Unlocker main window" width="1000">
+</p>
+
+## 🖼️ How It Works
+
+An `.xlsx` file is a ZIP archive of XML parts. XLSX Unlocker opens the archive,
+scans every `.xml` entry, and removes the selected protection elements:
+
+| Checkbox | XML element | Where it lives |
+|----------|-------------|----------------|
+| `sheetProtection — sheet protection` | `<sheetProtection .../>` | `xl/worksheets/sheetN.xml` |
+| `protectedRanges — protected ranges` | `<protectedRanges>...</protectedRanges>` | `xl/worksheets/sheetN.xml` |
+| `workbookProtection — workbook protection` | `<workbookProtection .../>` | `xl/workbook.xml` |
+
+By default only `sheetProtection` is checked. Self-closing tags, paired elements
+with children, namespace-prefixed tags, and attributes with quoted values are
+handled. XML parts without matching elements and all non-XML entries (images,
+printer settings, styles, …) are copied unchanged.
+
+The result is written atomically to `<name>_unprotected.xlsx` in the same folder.
+The original file is never modified. Files where nothing was found are reported
+as **No protection found** and no copy is created. An existing result file with
+the same name is replaced. This does not decrypt password-protected workbooks
+(encrypted ZIP/OLE containers) — such files are reported as errors.
+
+## 📦 Download
+
+Installers are published with every release:
+
+| Platform | Installer | Install |
+|----------|-----------|---------|
+| Debian / Ubuntu | `XlsxUnlocker-<version>-linux-amd64.deb` | `sudo apt install ./<file>.deb` |
+| Fedora / RHEL / openSUSE | `XlsxUnlocker-<version>-linux-<arch>.rpm` | `sudo dnf install ./<file>.rpm` or `sudo zypper install ./<file>.rpm` |
+| Windows 10/11 | `XlsxUnlocker-<version>-windows-setup.exe` | Run the wizard |
+| macOS | `XlsxUnlocker-<version>-macos.dmg` | Open and drag to Applications |
+
+| Platform | Uninstall |
+|----------|-----------|
+| Debian / Ubuntu | `sudo apt remove xlsx-unlocker` |
+| Fedora / RHEL / openSUSE | `sudo dnf remove xlsx-unlocker` or `sudo zypper remove xlsx-unlocker` |
+| Windows | Settings → Apps → XLSX Unlocker → Uninstall |
+| macOS | Move XLSX Unlocker from Applications to the Trash |
+
+The installers are **unsigned**. Windows SmartScreen and macOS Gatekeeper may warn;
+on macOS, right-click the app and choose **Open** the first time.
+
+## 📥 Installation from Source
+
+```bash
+git clone https://github.com/PavlenkoEvgeniy/python-excel-xlsx-protection-removal.git
+cd python-excel-xlsx-protection-removal
+python -m venv .venv
+source .venv/bin/activate  # Linux/macOS
+# .venv\Scripts\activate   # Windows
+pip install -e ".[dev]"
+```
+
+Runtime dependencies: only the Python standard library and Tkinter. `Pillow` is a
+development-only dependency used to generate the icon.
+
+## 🚀 Running
+
+```bash
+python main.py
+python -m xlsx_unlocker
+xlsx-unlocker            # after installation
+```
+
+## 🔄 Update Check
+
+When enabled (the default), the application asks the GitHub Releases API at every
+startup whether a newer version exists. Only public release metadata is read — no
+personal data or usage information is sent. If a newer version is found, a dialog
+shows the direct download link for the running OS (Linux, Windows, or macOS); the
+button opens it in the default browser. When the platform asset is missing, the
+release page is used instead.
+
+Turn the automatic check off under **Help → Check for Updates Automatically**.
+**Help → Check for Updates…** runs a check on demand. Automatic failures are
+silent; manual failures are reported.
+
+## 🌍 Interface Languages
+
+The interface is available in English and Russian. Choose a language under
+**File → Language**; it applies after the application is restarted. On the first
+launch the language is taken from the OS locale and falls back to English.
+
+## 📝 Settings
+
+Preferences are stored in the platform config directory:
+
+- Linux: `~/.config/xlsx-unlocker/settings.json`
+- Windows: `%APPDATA%\xlsx-unlocker\settings.json`
+- macOS: `~/Library/Application Support/xlsx-unlocker/settings.json`
+
+They include the interface language, the automatic update-check switch, and the
+three removal checkboxes. A corrupt file is ignored and invalid fields fall back
+to defaults. The log file is `app.log` next to `settings.json`.
+
+## 🧪 Development
+
+```bash
+make test          # pytest with 100% branch-coverage gate
+make run           # run from source
+make icon          # regenerate assets/icon.{png,ico,icns} and bundled icon
+make pyinstaller   # one-file local build
+```
+
+Tests create a real Tk root and skip only if Tk cannot start; on headless Linux
+run them under `xvfb-run -a make test`.
+
+CI (`.github/workflows/build.yml`) runs the test suite on Ubuntu, Windows, and
+macOS with Python 3.14, builds PyInstaller binaries and the platform installers,
+and publishes a release when a `v*` tag is pushed. Releases contain `.deb`,
+`.rpm`, `setup.exe`, and `.dmg` installers.
+
+See `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`, and `openspec/` for architecture,
+domain vocabulary, decisions, and specifications.
+
+## 📄 License
+
+MIT — see `LICENSE.md`.
