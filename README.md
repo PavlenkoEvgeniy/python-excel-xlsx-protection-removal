@@ -9,7 +9,7 @@ It replaces the manual routine — rename to `.zip`, open the archive, delete
 protection tags from the XML parts, rename back — with one window. Built with
 Python and Tkinter.
 
-Version **0.1.0**
+Version **0.2.0**
 
 ## ✨ Features
 
@@ -32,7 +32,7 @@ Version **0.1.0**
 - ℹ️ **About dialog** and **update check** matching the sibling
   `python-image-manipulator` project
 - 🎨 **Custom icon** — one icon for the window, the About dialog, and installers
-- 📦 **Installers** for Linux (`.deb`, `.rpm`), Windows (`setup.exe`), and macOS (`.dmg`)
+- 📦 **Installers** for Linux (`.deb`, `.rpm`), Windows 10/11 (`windows-setup.exe`), Windows 7 SP1/8/8.1 (`windows7-setup.exe`), and macOS (`.dmg`)
 
 ## 🖼️ Screenshot
 
@@ -76,7 +76,8 @@ Installers are published with every release:
 |----------|-----------|---------|
 | Debian / Ubuntu | `XlsxUnlocker-<version>-linux-amd64.deb` | `sudo apt install ./<file>.deb` |
 | Fedora / RHEL / openSUSE | `XlsxUnlocker-<version>-linux-<arch>.rpm` | `sudo dnf install ./<file>.rpm` or `sudo zypper install ./<file>.rpm` |
-| Windows 10/11 | `XlsxUnlocker-<version>-windows-setup.exe` | Run the wizard |
+| Windows 10/11 (64-bit) | `XlsxUnlocker-<version>-windows-setup.exe` | Run the wizard |
+| Windows 7 SP1 / 8 / 8.1 | `XlsxUnlocker-<version>-windows7-setup.exe` | Run the wizard (32-bit build; works on 32-bit and 64-bit Windows) |
 | macOS | `XlsxUnlocker-<version>-macos.dmg` | Open and drag to Applications |
 
 | Platform | Uninstall |
@@ -85,6 +86,12 @@ Installers are published with every release:
 | Fedora / RHEL / openSUSE | `sudo dnf remove xlsx-unlocker` or `sudo zypper remove xlsx-unlocker` |
 | Windows | Settings → Apps → XLSX Unlocker → Uninstall |
 | macOS | Move XLSX Unlocker from Applications to the Trash |
+
+Windows 7 SP1 also needs update **KB2533623** and the **Universal C Runtime**
+(**KB2999226**), which is present on up-to-date Windows installations. The
+Windows 10/11 installer refuses to run on Windows 7/8; use the `windows7`
+installer there. The update check offers the installer that matches the running
+Windows version.
 
 The installers are **unsigned**. Windows SmartScreen and macOS Gatekeeper may warn;
 on macOS, right-click the app and choose **Open** the first time.
@@ -100,10 +107,12 @@ source .venv/bin/activate  # Linux/macOS
 pip install -e ".[dev]"
 ```
 
-Runtime dependencies: only the Python standard library and Tkinter. Drag & drop uses
-the optional `tkinterdnd2` package (`pip install -e ".[dnd]"`); without it the
-application still works through the Add Files and Add Folder buttons. `Pillow` is a
-development-only dependency used to generate the icon.
+Requires Python 3.8 or newer. Runtime dependencies: only the Python standard library
+and Tkinter. Drag & drop uses the optional `tkinterdnd2` package
+(`pip install -e ".[dnd]"`); without it the application still works through the Add
+Files and Add Folder buttons. `Pillow` is a development-only dependency used to
+generate the icon (Pillow 10.x is selected automatically on Python 3.8; newer Python
+gets the latest Pillow).
 
 ## 🚀 Running
 
@@ -118,9 +127,11 @@ xlsx-unlocker            # after installation
 When enabled (the default), the application asks the GitHub Releases API at every
 startup whether a newer version exists. Only public release metadata is read — no
 personal data or usage information is sent. If a newer version is found, a dialog
-shows the direct download link for the running OS (Linux, Windows, or macOS); the
-button opens it in the default browser. When the platform asset is missing, the
-release page is used instead.
+shows the direct download link for the running OS (Linux, Windows 7/8, Windows
+10/11, or macOS); on Windows the legacy `windows7` installer is selected on
+Windows 7/8/8.1 and the modern installer on Windows 10/11. The button opens it in
+the default browser. When the matching platform asset is missing, the release page
+is used instead.
 
 Turn the automatic check off under **Help → Check for Updates Automatically**.
 **Help → Check for Updates…** runs a check on demand. Automatic failures are
@@ -158,9 +169,19 @@ Tests create a real Tk root and skip only if Tk cannot start; on headless Linux
 run them under `xvfb-run -a make test`.
 
 CI (`.github/workflows/build.yml`) runs the test suite on Ubuntu, Windows, and
-macOS with Python 3.14, builds PyInstaller binaries and the platform installers,
-and publishes a release when a `v*` tag is pushed. Releases contain `.deb`,
-`.rpm`, `setup.exe`, and `.dmg` installers.
+macOS with Python 3.14 plus a legacy Windows job with Python 3.8.10 (32-bit),
+builds PyInstaller binaries and the platform installers, and publishes a release
+when a `v*` tag is pushed. Releases contain `.deb`, `.rpm`, `setup.exe`,
+`windows7-setup.exe`, and `.dmg` installers.
+
+Installers are built by CI:
+
+| Platform | Packaging |
+|----------|-----------|
+| Linux | `packaging/linux/build_packages.sh` builds `.deb` and `.rpm` |
+| Windows 10/11 (64-bit) | Python 3.14 + `packaging/windows/xlsx-unlocker.iss` builds `windows-setup.exe` |
+| Windows 7 SP1 / 8 / 8.1 | Python 3.8.10 (32-bit) + PyInstaller 5.13.1 + `packaging/windows/xlsx-unlocker-legacy.iss` builds `windows7-setup.exe` |
+| macOS | `hdiutil` wraps `XLSX Unlocker.app` into a `.dmg` |
 
 See `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`, and `openspec/` for architecture,
 domain vocabulary, decisions, and specifications.

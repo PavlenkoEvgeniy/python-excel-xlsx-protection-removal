@@ -41,8 +41,14 @@ make pyinstaller     # one-file local build
 ```
 
 CI (`.github/workflows/build.yml`) runs tests on Ubuntu, Windows, and macOS with Python
-3.14 (Linux under `xvfb-run`; macOS with `--no-cov`), builds PyInstaller binaries and
-the platform installers, and publishes a release when a `v*` tag is pushed.
+3.14 plus a legacy Windows job with Python 3.8.10 (32-bit) (Linux under `xvfb-run`;
+macOS with `--no-cov`), builds PyInstaller binaries and the platform installers, and
+publishes a release when a `v*` tag is pushed. Releases contain installers for Linux
+(`.deb`, `.rpm`), Windows 10/11 (`windows-setup.exe`), Windows 7/8
+(`windows7-setup.exe`), and macOS (`.dmg`); GitHub adds the source archives
+automatically. Source code and tests must remain Python 3.8 compatible
+(`requires-python = ">=3.8"`; the legacy Windows build uses Python 3.8.10 and
+PyInstaller 5.13.1).
 
 ## Architecture
 
@@ -58,8 +64,9 @@ independent of Tkinter so they are testable headless and reusable:
   returns `FileResult` and raises `XlsxError` for unreadable/encrypted archives and
   `OSError` when the result cannot be written. If nothing matched, no file is written.
 - `update_checker.py` — optional check of the latest GitHub release, numeric version
-  comparison, and per-OS release-asset selection. Tk-free; touches the network only
-  when `check_for_update()` is called.
+  comparison, and per-OS release-asset selection (Windows picks `windows7` assets on
+  Windows 7/8/8.1 via `sys.getwindowsversion()` and modern assets on Windows 10/11).
+  Tk-free; touches the network only when `check_for_update()` is called.
 - `settings_store.py` — versioned JSON settings (`language`, `check_updates`, the
   three `remove_*` checkboxes, and `output_dir`) with per-field validation/fallback
   and atomic writes.
@@ -111,6 +118,11 @@ independent of Tkinter so they are testable headless and reusable:
 - **Settings and the pipeline use boolean fields.** `remove_sheet_protection` defaults
   to `True`; `remove_protected_ranges` and `remove_workbook_protection` default to
   `False`. `language` is `None` until chosen explicitly.
+- **Python 3.8 source compatibility.** `pyproject.toml` declares
+  `requires-python = ">=3.8"`; source, tests, and dev dependencies must stay usable on
+  Python 3.8 (no `tomllib`, `removeprefix`, `functools.cache`, or unguarded 3.9+
+  annotations/APIs). On Python 3.8, dev Pillow resolves to 10.x (`<11` marker). The
+  legacy Windows CI job runs the full test suite on Python 3.8.10 x86.
 - **Version consistency.** `src/xlsx_unlocker/__init__.py`, `config.AppConfig.version`,
   `pyproject.toml`, and the README version line carry the same version;
   `tests/test_version.py` enforces it.
@@ -131,13 +143,23 @@ independent of Tkinter so they are testable headless and reusable:
 - Linux installers are `.deb` and `.rpm` built by `packaging/linux/build_packages.sh`;
   both install `/usr/bin/xlsx-unlocker`, a desktop entry, and a 256 px hicolor icon.
   The RPM spec disables `__os_install_post` so the one-file payload is not stripped.
-- Windows installer is Inno Setup `packaging/windows/xlsx-unlocker.iss`, producing
+- Windows 10/11 installer is Inno Setup `packaging/windows/xlsx-unlocker.iss`
+  (`MinVersion=10.0`, x64) built with Python 3.14, producing
   `XlsxUnlocker-<version>-windows-setup.exe`.
+- Windows 7 SP1 / 8 / 8.1 installer is a 32-bit PyInstaller build with Python 3.8.10
+  x86 and PyInstaller 5.13.1, packaged by
+  `packaging/windows/xlsx-unlocker-legacy.iss` (`MinVersion=6.1sp1`,
+  `ArchitecturesAllowed=x86compatible x64compatible`, output
+  `XlsxUnlocker-<version>-windows7-setup.exe`). Runs on 32-bit and 64-bit legacy
+  Windows; Windows 7 needs KB2533623 and the Universal C Runtime KB2999226.
 - macOS installer is `XlsxUnlocker-<version>-macos.dmg` containing `XLSX Unlocker.app`
   and an `/Applications` symlink.
 - Release assets are installers only; do not upload raw PyInstaller binaries or `.app`
-  internals (`artifacts/**/*` would leak them).
+  internals (`artifacts/**/*` would leak them). The release job uploads both Windows
+  installer globs (`XlsxUnlocker-Windows` and `XlsxUnlocker-Windows7`).
 - Installers are unsigned; README states the SmartScreen/Gatekeeper warnings.
 - The update checker picks the installer for the running system: Linux `.deb` or
-  `.rpm` via `/etc/os-release` (falling back to available tools), Windows `setup.exe`,
-  macOS `.dmg`/`.pkg`, and the release page when no matching asset exists.
+  `.rpm` via `/etc/os-release` (falling back to available tools), Windows
+  `windows7-setup.exe` on Windows 7/8/8.1 (`sys.getwindowsversion()` major < 10) and
+  `windows-setup.exe` on Windows 10/11, macOS `.dmg`/`.pkg`, and the release page
+  when no matching asset exists.
