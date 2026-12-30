@@ -118,6 +118,9 @@ independent of Tkinter so they are testable headless and reusable:
   its `PhotoImage` alive in `self._process_icon` and falls back to text if loading fails.
 - **A `PhotoImage` needs a surviving owner.** Assign it to its Label (`label.image =
   photo`) in the About dialog.
+- **Dialogs use `ttk` widgets.** About and message dialogs render their logo, title,
+  description, and level icon with `ttk.Label` (`foreground` for the icon color) so
+  their background matches the `clam` frame; the About dialog must contain no `tk.Label`.
 - **Settings and the pipeline use boolean fields.** `remove_sheet_protection` defaults
   to `True`; `remove_protected_ranges` and `remove_workbook_protection` default to
   `False`. `language` is `None` until chosen explicitly.

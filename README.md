@@ -9,7 +9,7 @@ It replaces the manual routine — rename to `.zip`, open the archive, delete
 protection tags from the XML parts, rename back — with one window. Built with
 Python and Tkinter.
 
-Version **0.3.0**
+Version **0.3.1**
 
 ## ✨ Features
 
@@ -188,7 +188,7 @@ domain vocabulary, decisions, and specifications.
 
 ## ℹ️ About
 
-- **Version:** 0.3.0
+- **Version:** 0.3.1
 - **License:** MIT
 - **Author:** Pavlenko Evgeniy
 - **Email:** [pavlenkoevgeniy85@gmail.com](mailto:pavlenkoevgeniy85@gmail.com)
