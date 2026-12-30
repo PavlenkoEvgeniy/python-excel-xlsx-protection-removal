@@ -120,6 +120,10 @@ def test_initial_layout_and_defaults(tk_root):
     assert window.status_var.get() == tr("status.ready")
     assert window._poll_id is not None
     assert bool(window.sheet_protection_var.get())
+    assert window.process_button.cget("text") == "Remove Protection"
+    assert window._process_icon is not None
+    assert window.process_button.cget("image") == (str(window._process_icon),)
+    assert str(window.process_button.cget("compound")) == "left"
     assert not bool(window.protected_ranges_var.get())
     assert not bool(window.workbook_protection_var.get())
     assert window.process_button.instate(["!disabled"])
@@ -136,6 +140,16 @@ def test_initial_layout_and_defaults(tk_root):
     window.close()
 
 
+def test_process_button_without_icon_falls_back_to_text(tk_root, monkeypatch):
+    monkeypatch.setattr(mw, "load_process_icon", lambda root: None)
+    window = make_window(tk_root)
+    assert window._process_icon is None
+    assert window.process_button.cget("text") == "Remove Protection"
+    assert window.process_button.cget("image") == ""
+    tk_root.update_idletasks()
+    window.close()
+
+
 def test_language_auto_detection(tk_root, monkeypatch):
     monkeypatch.setattr(mw, "detect_system_language", lambda: "ru")
     store = MemorySettingsStore(Settings(language=None, check_updates=True))
@@ -144,6 +158,7 @@ def test_language_auto_detection(tk_root, monkeypatch):
     assert window._settings.language is None
     assert window.status_var.get() == "Готово"
     assert window._file_menu.entrycget(0, "label") == "Добавить файлы…"
+    assert window.process_button.cget("text") == "Снять защиту"
     window.close()
 
 

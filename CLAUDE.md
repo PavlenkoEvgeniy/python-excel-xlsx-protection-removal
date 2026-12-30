@@ -36,7 +36,7 @@ them under `xvfb-run -a`.
 Build:
 
 ```bash
-make icon            # regenerate assets/icon.{png,ico,icns}, bundled icon, packaging icon
+make icon            # regenerate assets/icon.{png,ico,icns}, bundled icons, packaging icon
 make pyinstaller     # one-file local build
 ```
 
@@ -82,7 +82,8 @@ independent of Tkinter so they are testable headless and reusable:
 - `dnd.py` — optional `tkinterdnd2` import exposing `HAS_DND` and `DND_FILES`.
 - `dialogs.py` / `positioning.py` / `icon.py` / `browser.py` / `logging_config.py` /
   `app.py` — About, update and message dialogs, monitor-aware centering, Tk-native PNG
-  icon loading, HTTPS-only browser opener, rotating file log, and bootstrap.
+  loading (window, About, process button), HTTPS-only browser opener, rotating file log,
+  and bootstrap.
 
 ### Invariants
 
@@ -110,9 +111,11 @@ independent of Tkinter so they are testable headless and reusable:
   only `https://` URLs are opened in the browser (`browser.open_url`).
 - **No hardcoded user-visible text.** Menus, labels, buttons, statuses, dialogs, and
   file-dialog titles go through `tr()`. Logs and README stay English.
-- **The icon PNG is loaded by Tk directly.** `src/xlsx_unlocker/icon.png` is declared in
+- **The icon PNG is loaded by Tk directly.** `src/xlsx_unlocker/icon.png` and the
+  24 px open-padlock button icon `src/xlsx_unlocker/unlock.png` are declared in
   `[tool.setuptools.package-data]` and bundled with `--collect-data=xlsx_unlocker`.
-  Frozen builds read it from `sys._MEIPASS/xlsx_unlocker/icon.png`.
+  Frozen builds read them from `sys._MEIPASS/xlsx_unlocker/`. The process button keeps
+  its `PhotoImage` alive in `self._process_icon` and falls back to text if loading fails.
 - **A `PhotoImage` needs a surviving owner.** Assign it to its Label (`label.image =
   photo`) in the About dialog.
 - **Settings and the pipeline use boolean fields.** `remove_sheet_protection` defaults
@@ -138,7 +141,8 @@ independent of Tkinter so they are testable headless and reusable:
 
 - Build-time icons: `assets/icon.png` (Linux), `assets/icon.ico` (Windows), and
   `assets/icon.icns` (macOS). The bundled window/About icon is
-  `src/xlsx_unlocker/icon.png`; the Linux package icon is
+  `src/xlsx_unlocker/icon.png`, the process button icon is
+  `src/xlsx_unlocker/unlock.png`; the Linux package icon is
   `packaging/linux/xlsx-unlocker.png`. `tools/generate_icon.py` regenerates all of them.
 - Linux installers are `.deb` and `.rpm` built by `packaging/linux/build_packages.sh`;
   both install `/usr/bin/xlsx-unlocker`, a desktop entry, and a 256 px hicolor icon.

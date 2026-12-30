@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xlsx-unlocker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Remove sheet and workbook protection from XLSX files"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -57,7 +57,7 @@ xlsx-unlocker = "xlsx_unlocker.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-xlsx_unlocker = ["icon.png", "locales/*.json"]
+xlsx_unlocker = ["icon.png", "unlock.png", "locales/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
